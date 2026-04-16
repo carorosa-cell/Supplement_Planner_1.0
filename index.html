@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0B0F1A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Supplements" />
+  <title>Supplement Planner</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=Fraunces:wght@700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0B0F1A; margin: 0; }
+    input:focus, select:focus { outline: none; }
+    ::-webkit-scrollbar { width: 3px; height: 3px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
+    input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 4px; background: rgba(255,255,255,0.1); }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #6EE7B7; cursor: pointer; border: 2px solid #0B0F1A; }
+    @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes toastIn { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const SUPPLEMENTS = [
+      { id: "vitD", name: "Vitamin D3", category: "Vitamine", icon: "\u2600\uFE0F", desc: "Knochengesundheit, Immunsystem, Stimmung", defaultDose: 2000, unit: "IE", doseRange: [400, 10000], step: 200, timing: "morgens", withFood: true, fatSoluble: true, refRanges: { blood: "25-OH-Vitamin D", optimal: [40, 80], unit: "ng/ml", deficitNote: "Mangel sehr h\u00e4ufig, besonders im Winter.", genderNotes: null, veganNote: "D3 aus Flechten w\u00e4hlen (vegane Quelle)" } },
+      { id: "vitK2", name: "Vitamin K2 (MK-7)", category: "Vitamine", icon: "\uD83E\uDDB4", desc: "Knochen & Gef\u00e4\u00dfgesundheit, leitet Calcium", defaultDose: 200, unit: "\u00b5g", doseRange: [50, 400], step: 25, timing: "morgens", withFood: true, fatSoluble: true, refRanges: null },
+      { id: "vitC", name: "Vitamin C", category: "Vitamine", icon: "\uD83C\uDF4A", desc: "Immunsystem, Antioxidans, Kollagenbildung", defaultDose: 500, unit: "mg", doseRange: [100, 2000], step: 100, timing: "morgens", withFood: false, fatSoluble: false, refRanges: null },
+      { id: "vitB", name: "B-Komplex", category: "Vitamine", icon: "\u26A1", desc: "Energiestoffwechsel, Nervensystem", defaultDose: 1, unit: "Kaps.", doseRange: [1, 2], step: 1, timing: "morgens", withFood: true, fatSoluble: false, refRanges: { blood: "Vitamin B12", optimal: [400, 900], unit: "pg/ml", deficitNote: "B12-Mangel bei Veganern fast garantiert ohne Supplementierung.", genderNotes: null, veganNote: "PFLICHT bei veganer Ern\u00e4hrung!" } },
+      { id: "vitE", name: "Vitamin E", category: "Vitamine", icon: "\uD83D\uDEE1\uFE0F", desc: "Antioxidans, Zellschutz, Hautgesundheit", defaultDose: 200, unit: "IE", doseRange: [100, 400], step: 50, timing: "morgens", withFood: true, fatSoluble: true, refRanges: null },
+      { id: "vitA", name: "Vitamin A", category: "Vitamine", icon: "\uD83D\uDC41\uFE0F", desc: "Sehkraft, Haut, Immunsystem", defaultDose: 800, unit: "\u00b5g", doseRange: [400, 1500], step: 100, timing: "morgens", withFood: true, fatSoluble: true, refRanges: null },
+      { id: "folate", name: "Fols\u00e4ure (B9)", category: "Vitamine", icon: "\uD83E\uDDEC", desc: "Zellteilung, DNA-Synthese", defaultDose: 400, unit: "\u00b5g", doseRange: [200, 800], step: 100, timing: "morgens", withFood: false, fatSoluble: false, refRanges: { blood: "Fols\u00e4ure", optimal: [5, 20], unit: "ng/ml", deficitNote: "Besonders wichtig bei Kinderwunsch.", genderNotes: { f: "Frauen: 400-800 \u00b5g empfohlen" }, veganNote: null } },
+      { id: "magnesium", name: "Magnesium", category: "Mineralstoffe", icon: "\uD83D\uDCA4", desc: "Muskelentspannung, Schlaf, Nervensystem", defaultDose: 400, unit: "mg", doseRange: [100, 600], step: 50, timing: "abends", withFood: true, fatSoluble: false, refRanges: { blood: "Magnesium", optimal: [0.85, 1.1], unit: "mmol/l", deficitNote: "Serumspiegel zeigt nur 1% des Gesamtmagnesiums.", genderNotes: null, veganNote: null } },
+      { id: "zinc", name: "Zink", category: "Mineralstoffe", icon: "\uD83D\uDD2C", desc: "Immunsystem, Haut, Wundheilung", defaultDose: 15, unit: "mg", doseRange: [5, 50], step: 5, timing: "morgens", withFood: true, fatSoluble: false, refRanges: { blood: "Zink", optimal: [80, 120], unit: "\u00b5g/dl", deficitNote: "Phytatreiche Ern\u00e4hrung hemmt Aufnahme.", genderNotes: { m: "M\u00e4nner: h\u00f6herer Bedarf" }, veganNote: "Veganer brauchen ca. 50% mehr Zink" } },
+      { id: "iron", name: "Eisen", category: "Mineralstoffe", icon: "\uD83E\uDE78", desc: "Blutbildung, Sauerstofftransport, Energie", defaultDose: 14, unit: "mg", doseRange: [5, 30], step: 1, timing: "morgens", withFood: false, fatSoluble: false, refRanges: { blood: "Ferritin", optimal: [50, 150], unit: "ng/ml", deficitNote: "Ferritin unter 30 = Eisenmangel.", genderNotes: { f: "Frauen: deutlich h\u00f6herer Bedarf (15-20 mg)", m: "M\u00e4nner: nur bei Mangel supplementieren!" }, veganNote: "Pflanzliches Eisen + Vitamin C kombinieren" } },
+      { id: "calcium", name: "Calcium", category: "Mineralstoffe", icon: "\uD83E\uDDB7", desc: "Knochen, Z\u00e4hne, Muskelfunktion", defaultDose: 500, unit: "mg", doseRange: [200, 1200], step: 100, timing: "abends", withFood: true, fatSoluble: false, refRanges: null },
+      { id: "selenium", name: "Selen", category: "Mineralstoffe", icon: "\uD83E\uDDEA", desc: "Schilddr\u00fcse, Antioxidans, Immunsystem", defaultDose: 100, unit: "\u00b5g", doseRange: [50, 200], step: 25, timing: "morgens", withFood: true, fatSoluble: false, refRanges: { blood: "Selen", optimal: [100, 140], unit: "\u00b5g/l", deficitNote: "In Europa h\u00e4ufig suboptimal.", genderNotes: null, veganNote: "1-2 Paran\u00fcsse/Tag helfen" } },
+      { id: "copper", name: "Kupfer", category: "Mineralstoffe", icon: "\uD83D\uDD36", desc: "Eisenstoffwechsel, Bindegewebe", defaultDose: 2, unit: "mg", doseRange: [0.5, 3], step: 0.5, timing: "morgens", withFood: true, fatSoluble: false, refRanges: null },
+      { id: "omega3", name: "Omega-3 (EPA/DHA)", category: "Fetts\u00e4uren", icon: "\uD83D\uDC1F", desc: "Herz, Gehirn, Entz\u00fcndungshemmung", defaultDose: 2000, unit: "mg", doseRange: [500, 5000], step: 250, timing: "morgens", withFood: true, fatSoluble: true, refRanges: { blood: "Omega-3-Index", optimal: [8, 11], unit: "%", deficitNote: "Index unter 4% = hohes Risiko.", genderNotes: null, veganNote: "Algen\u00f6l statt Fisch\u00f6l!" } },
+      { id: "probiotics", name: "Probiotika", category: "Darmgesundheit", icon: "\uD83E\uDDA0", desc: "Darmflora, Verdauung, Immunsystem", defaultDose: 20, unit: "Mrd. KBE", doseRange: [5, 100], step: 5, timing: "morgens", withFood: false, fatSoluble: false, refRanges: null },
+      { id: "collagen", name: "Kollagen", category: "Sonstiges", icon: "\u2728", desc: "Haut, Haare, Gelenke, Bindegewebe", defaultDose: 10, unit: "g", doseRange: [2.5, 20], step: 2.5, timing: "morgens", withFood: false, fatSoluble: false, refRanges: null, veganNote: "Nicht vegan \u2013 Alt.: Vitamin C + Silizium" },
+      { id: "ashwagandha", name: "Ashwagandha", category: "Adaptogene", icon: "\uD83C\uDF3F", desc: "Stressreduktion, Schlaf, Regeneration", defaultDose: 600, unit: "mg", doseRange: [150, 1200], step: 150, timing: "abends", withFood: true, fatSoluble: false, refRanges: null },
+      { id: "creatine", name: "Kreatin", category: "Sport", icon: "\uD83D\uDCAA", desc: "Kraft, Muskelaufbau, kognitive Leistung", defaultDose: 5, unit: "g", doseRange: [2, 10], step: 1, timing: "egal", withFood: true, fatSoluble: false, refRanges: null },
+      { id: "curcumin", name: "Curcumin", category: "Sonstiges", icon: "\uD83D\uDFE1", desc: "Entz\u00fcndungshemmung, Antioxidans", defaultDose: 500, unit: "mg", doseRange: [250, 1500], step: 250, timing: "morgens", withFood: true, fatSoluble: true, refRanges: null },
+    ];
+
+    const SYNERGIES = [
+      { a: "vitD", b: "vitK2", reason: "K2 leitet das durch D3 aufgenommene Calcium in die Knochen statt in die Gef\u00e4\u00dfe" },
+      { a: "vitD", b: "magnesium", reason: "Magnesium wird f\u00fcr die Aktivierung von Vitamin D ben\u00f6tigt" },
+      { a: "vitD", b: "omega3", reason: "Fett verbessert die Aufnahme von fettl\u00f6slichem Vitamin D" },
+      { a: "vitD", b: "calcium", reason: "Vitamin D f\u00f6rdert die Calcium-Aufnahme im Darm" },
+      { a: "vitC", b: "iron", reason: "Vitamin C steigert die Eisenaufnahme drastisch (bis zu 6-fach)" },
+      { a: "vitC", b: "vitE", reason: "Vitamin C regeneriert verbrauchtes Vitamin E" },
+      { a: "vitC", b: "collagen", reason: "Vitamin C ist essentiell f\u00fcr die Kollagensynthese" },
+      { a: "zinc", b: "vitB", reason: "Zink unterst\u00fctzt den B-Vitamin-Stoffwechsel" },
+      { a: "curcumin", b: "omega3", reason: "Beide wirken entz\u00fcndungshemmend \u2013 synergistischer Effekt" },
+      { a: "probiotics", b: "magnesium", reason: "Gesunde Darmflora verbessert die Mineralstoffaufnahme" },
+      { a: "selenium", b: "vitE", reason: "Beide arbeiten als Antioxidantien synergistisch zusammen" },
+      { a: "vitK2", b: "calcium", reason: "K2 sorgt daf\u00fcr, dass Calcium in Knochen eingelagert wird" },
+    ];
+
+    const CONFLICTS = [
+      { a: "iron", b: "calcium", reason: "Calcium blockiert die Eisenaufnahme \u2013 mindestens 2h Abstand!", severity: "high" },
+      { a: "iron", b: "zinc", reason: "Eisen und Zink konkurrieren um den gleichen Transporter", severity: "medium" },
+      { a: "zinc", b: "copper", reason: "Zink hemmt die Kupferaufnahme bei Langzeiteinnahme", severity: "medium" },
+      { a: "calcium", b: "magnesium", reason: "In hohen Dosen konkurrieren sie um die Aufnahme", severity: "medium" },
+      { a: "calcium", b: "zinc", reason: "Calcium kann die Zinkaufnahme reduzieren", severity: "low" },
+      { a: "vitE", b: "vitK2", reason: "Hohe Dosen Vitamin E k\u00f6nnen die K-Wirkung hemmen", severity: "low" },
+      { a: "iron", b: "vitE", reason: "Vitamin E kann die Eisenaufnahme beeintr\u00e4chtigen", severity: "low" },
+    ];
+
+    const P = {
+      bg: "#0B0F1A", card: "#141929", accent: "#6EE7B7", accentDim: "rgba(110,231,183,0.13)", accentGlow: "rgba(110,231,183,0.25)",
+      warn: "#FBBF24", warnDim: "rgba(251,191,36,0.13)", danger: "#F87171", dangerDim: "rgba(248,113,113,0.13)",
+      synergy: "#34D399", conflict: "#FB923C", text: "#E2E8F0", textDim: "#64748B", border: "rgba(255,255,255,0.06)",
+      blue: "#60A5FA", blueDim: "rgba(96,165,250,0.13)",
+    };
+
+    function Pill({ children, color = P.textDim, bg = "rgba(255,255,255,0.06)", style = {} }) {
+      return React.createElement("span", { style: { fontSize: 10, padding: "3px 10px", borderRadius: 99, background: bg, color, fontFamily: "'DM Sans',sans-serif", fontWeight: 600, whiteSpace: "nowrap", ...style } }, children);
+    }
+
+    function analyzeBloodWork(values, profile) {
+      const results = [];
+      SUPPLEMENTS.forEach(sup => {
+        if (!sup.refRanges) return;
+        const key = sup.refRanges.blood;
+        const val = values[key];
+        if (val === undefined || val === null || val === "") return;
+        const numVal = parseFloat(val);
+        if (isNaN(numVal)) return;
+        const [lo, hi] = sup.refRanges.optimal;
+        let status, recommendation, duration;
+        if (numVal < lo) {
+          const deficit = ((lo - numVal) / lo) * 100;
+          if (deficit > 50) { status = "critical"; recommendation = "Schwerer Mangel. Sofort supplementieren."; duration = "3\u20136 Monate, dann kontrollieren"; }
+          else { status = "low"; recommendation = "Unter Optimalbereich. Supplementierung empfohlen."; duration = "2\u20133 Monate, dann nachkontrollieren"; }
+        } else if (numVal > hi) { status = "high"; recommendation = "\u00dcber Optimalbereich. Pausieren."; duration = "Nicht n\u00f6tig"; }
+        else { status = "optimal"; recommendation = "Im Optimalbereich. Optional."; duration = "Erhaltungsdosis m\u00f6glich"; }
+        let extra = sup.refRanges.deficitNote || "";
+        if (profile.gender && sup.refRanges.genderNotes && sup.refRanges.genderNotes[profile.gender]) extra += " " + sup.refRanges.genderNotes[profile.gender];
+        if ((profile.diet === "vegan" || profile.diet === "vegetarisch") && sup.refRanges.veganNote) extra += " " + sup.refRanges.veganNote;
+        results.push({ sup, value: numVal, unit: sup.refRanges.unit, optRange: sup.refRanges.optimal, status, recommendation, duration, extra, bloodParam: key });
+      });
+      return results;
+    }
+
+    function App() {
+      const [selected, setSelected] = useState([]);
+      const [doses, setDoses] = useState({});
+      const [view, setView] = useState("stack");
+      const [search, setSearch] = useState("");
+      const [catFilter, setCatFilter] = useState("Alle");
+      const [profile, setProfile] = useState({ gender: "", age: "", diet: "" });
+      const [showProfile, setShowProfile] = useState(false);
+      const [reminders, setReminders] = useState({});
+      const [bloodValues, setBloodValues] = useState({});
+      const [bloodResults, setBloodResults] = useState(null);
+      const [showBloodEntry, setShowBloodEntry] = useState(false);
+      const [toast, setToast] = useState(null);
+
+      const categories = ["Alle", ...new Set(SUPPLEMENTS.map(s => s.category))];
+      const toggle = id => setSelected(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+      const getDose = id => doses[id] !== undefined ? doses[id] : SUPPLEMENTS.find(s => s.id === id).defaultDose;
+      const setDoseVal = (id, v) => setDoses(p => ({ ...p, [id]: v }));
+
+      const getInter = id => ({
+        synergies: SYNERGIES.filter(s => (s.a === id || s.b === id) && selected.includes(s.a) && selected.includes(s.b)),
+        conflicts: CONFLICTS.filter(c => (c.a === id || c.b === id) && selected.includes(c.a) && selected.includes(c.b)),
+      });
+
+      const allSyn = SYNERGIES.filter(s => selected.includes(s.a) && selected.includes(s.b));
+      const allCon = CONFLICTS.filter(c => selected.includes(c.a) && selected.includes(c.b));
+
+      const genSchedule = () => {
+        const slots = {
+          morgens_n: { label: "Morgens n\u00fcchtern", emoji: "\uD83C\uDF05", time: "07:00", items: [], note: "30 Min vor dem Fr\u00fchst\u00fcck, mit Wasser" },
+          morgens_e: { label: "Zum Fr\u00fchst\u00fcck", emoji: "\uD83C\uDF73", time: "08:00", items: [], note: "Mit einer fetthaltigen Mahlzeit" },
+          mittags: { label: "Mittags", emoji: "\uD83C\uDF24\uFE0F", time: "13:00", items: [], note: "Zum Mittagessen" },
+          abends_e: { label: "Zum Abendessen", emoji: "\uD83C\uDF19", time: "19:00", items: [], note: "Mit dem Abendessen" },
+          abends_s: { label: "Vor dem Schlaf", emoji: "\uD83D\uDE34", time: "21:30", items: [], note: "30 Min vor dem Schlafen" },
+        };
+        selected.map(id => SUPPLEMENTS.find(s => s.id === id)).filter(Boolean).forEach(s => {
+          const entry = { ...s, customDose: getDose(s.id) };
+          if (s.timing === "morgens" && !s.withFood && !s.fatSoluble) slots.morgens_n.items.push(entry);
+          else if (s.timing === "morgens") slots.morgens_e.items.push(entry);
+          else if (s.timing === "abends" && (s.id === "ashwagandha" || s.id === "magnesium")) slots.abends_s.items.push(entry);
+          else if (s.timing === "abends") slots.abends_e.items.push(entry);
+          else slots.mittags.items.push(entry);
+        });
+        if (slots.morgens_n.items.find(i => i.id === "iron") && slots.morgens_e.items.find(i => i.id === "calcium")) {
+          slots.morgens_e.items = slots.morgens_e.items.filter(i => i.id !== "calcium");
+          const c = SUPPLEMENTS.find(s => s.id === "calcium");
+          slots.abends_e.items.push({ ...c, customDose: getDose("calcium") });
+        }
+        return Object.entries(slots).filter(([, sl]) => sl.items.length > 0).map(([key, sl]) => ({ ...sl, key }));
+      };
+      const schedule = genSchedule();
+
+      const toggleReminder = (key, time, label) => {
+        setReminders(p => {
+          const n = { ...p };
+          if (n[key]) { delete n[key]; showToast("Erinnerung deaktiviert", "off"); }
+          else { n[key] = time; showToast("\uD83D\uDD14 Erinnerung um " + time + " aktiviert", "on"); }
+          return n;
+        });
+      };
+      const showToast = (text, type) => { setToast({ text, type }); setTimeout(() => setToast(null), 2500); };
+
+      const filtered = SUPPLEMENTS.filter(s => {
+        const ms = s.name.toLowerCase().includes(search.toLowerCase()) || s.desc.toLowerCase().includes(search.toLowerCase());
+        return ms && (catFilter === "Alle" || s.category === catFilter);
+      });
+
+      const tabs = [
+        { key: "stack", label: "Stack", icon: "\uD83D\uDCE6" },
+        { key: "schedule", label: "Plan", icon: "\uD83D\uDCCB" },
+        { key: "interactions", label: "Check", icon: "\uD83D\uDD17" },
+        { key: "blood", label: "Blutbild", icon: "\uD83E\uDE78" },
+        { key: "library", label: "Wiki", icon: "\uD83D\uDCDA" },
+      ];
+
+      const f = "'DM Sans',sans-serif";
+
+      return React.createElement("div", { style: { background: P.bg, minHeight: "100vh", color: P.text, fontFamily: f } },
+
+        // Toast
+        toast && React.createElement("div", { style: { position: "fixed", bottom: 80, left: "50%", transform: "translateX(-50%)", zIndex: 200, background: toast.type === "on" ? P.accent : "rgba(255,255,255,0.1)", color: toast.type === "on" ? P.bg : P.text, padding: "10px 20px", borderRadius: 12, fontWeight: 700, fontSize: 13, animation: "toastIn 0.3s ease", boxShadow: "0 4px 20px rgba(0,0,0,0.4)", whiteSpace: "nowrap" } }, toast.text),
+
+        // Header
+        React.createElement("div", { style: { background: "linear-gradient(180deg, rgba(110,231,183,0.06) 0%, transparent 100%)", padding: "30px 18px 16px", borderBottom: "1px solid " + P.border } },
+          React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" } },
+            React.createElement("div", null,
+              React.createElement("h1", { style: { fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: 22, background: "linear-gradient(135deg, " + P.accent + ", #A7F3D0)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" } }, "\uD83D\uDC8A Supplement Planner"),
+              React.createElement("p", { style: { color: P.textDim, fontSize: 11, marginTop: 3 } }, "Dein intelligenter Einnahmeplan")
+            ),
+            React.createElement("button", { onClick: () => setShowProfile(!showProfile), style: { background: profile.gender ? P.accentDim : "rgba(255,255,255,0.06)", border: "1px solid " + (profile.gender ? "rgba(110,231,183,0.3)" : P.border), borderRadius: 10, padding: "7px 12px", cursor: "pointer", color: profile.gender ? P.accent : P.textDim, fontSize: 11, fontFamily: f, fontWeight: 700 } }, "\uD83D\uDC64 " + (profile.gender ? (profile.gender === "m" ? "\u2642" : "\u2640") + (profile.diet === "vegan" ? " \uD83C\uDF31" : "") : "Profil"))
+          ),
+          selected.length > 0 && React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" } },
+            React.createElement(Pill, { color: P.accent, bg: P.accentDim }, selected.length + " Suppl."),
+            allSyn.length > 0 && React.createElement(Pill, { color: P.synergy, bg: "rgba(52,211,153,0.1)" }, "\u2726 " + allSyn.length),
+            allCon.length > 0 && React.createElement(Pill, { color: P.conflict, bg: "rgba(251,146,60,0.1)" }, "\u26A0 " + allCon.length),
+            Object.keys(reminders).length > 0 && React.createElement(Pill, { color: P.blue, bg: P.blueDim }, "\uD83D\uDD14 " + Object.keys(reminders).length)
+          )
+        ),
+
+        // Profile Modal
+        showProfile && React.createElement("div", { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "fadeIn 0.2s" } },
+          React.createElement("div", { style: { background: P.card, borderRadius: 20, padding: 24, width: "100%", maxWidth: 360, border: "1px solid " + P.border } },
+            React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 } },
+              React.createElement("span", { style: { fontWeight: 800, fontSize: 17 } }, "\uD83D\uDC64 Mein Profil"),
+              React.createElement("button", { onClick: () => setShowProfile(false), style: { background: "none", border: "none", color: P.textDim, fontSize: 20, cursor: "pointer" } }, "\u2715")
+            ),
+            React.createElement("div", { style: { marginBottom: 16 } },
+              React.createElement("label", { style: { fontSize: 11, color: P.textDim, display: "block", marginBottom: 6, fontWeight: 700 } }, "Geschlecht"),
+              React.createElement("div", { style: { display: "flex", gap: 6 } },
+                [["m", "\u2642 Mann"], ["f", "\u2640 Frau"]].map(([v, l]) =>
+                  React.createElement("button", { key: v, onClick: () => setProfile(p => ({ ...p, gender: v })), style: { flex: 1, padding: "10px", borderRadius: 10, border: "1px solid " + (profile.gender === v ? P.accent : P.border), background: profile.gender === v ? P.accentDim : "rgba(255,255,255,0.03)", color: profile.gender === v ? P.accent : P.textDim, fontFamily: f, fontWeight: 700, fontSize: 13, cursor: "pointer" } }, l)
+                )
+              )
+            ),
+            React.createElement("div", { style: { marginBottom: 16 } },
+              React.createElement("label", { style: { fontSize: 11, color: P.textDim, display: "block", marginBottom: 6, fontWeight: 700 } }, "Alter"),
+              React.createElement("input", { type: "number", value: profile.age, onChange: e => setProfile(p => ({ ...p, age: e.target.value })), placeholder: "z.B. 32", style: { width: "100%", padding: "10px 14px", borderRadius: 10, border: "1px solid " + P.border, background: "rgba(255,255,255,0.03)", color: P.text, fontFamily: f, fontSize: 14 } })
+            ),
+            React.createElement("div", { style: { marginBottom: 16 } },
+              React.createElement("label", { style: { fontSize: 11, color: P.textDim, display: "block", marginBottom: 6, fontWeight: 700 } }, "Ern\u00e4hrung"),
+              React.createElement("div", { style: { display: "flex", gap: 6 } },
+                [["misch", "\uD83E\uDD69 Misch"], ["vegetarisch", "\uD83E\uDD57 Veg."], ["vegan", "\uD83C\uDF31 Vegan"]].map(([v, l]) =>
+                  React.createElement("button", { key: v, onClick: () => setProfile(p => ({ ...p, diet: v })), style: { flex: 1, padding: "10px", borderRadius: 10, border: "1px solid " + (profile.diet === v ? P.accent : P.border), background: profile.diet === v ? P.accentDim : "rgba(255,255,255,0.03)", color: profile.diet === v ? P.accent : P.textDim, fontFamily: f, fontWeight: 700, fontSize: 12, cursor: "pointer" } }, l)
+                )
+              )
+            ),
+            React.createElement("div", { style: { background: P.accentDim, borderRadius: 12, padding: "12px 14px", border: "1px solid rgba(110,231,183,0.15)", fontSize: 11, color: P.textDim, lineHeight: 1.6 } },
+              profile.gender === "f" ? "\u2640 Angepasst f\u00fcr Frauen (Eisen, Fols\u00e4ure)" : profile.gender === "m" ? "\u2642 Angepasst f\u00fcr M\u00e4nner (Zink, Eisen-Vorsicht)" : "Profil personalisiert Dosierung & Blutbild-Analyse",
+              (profile.diet === "vegan" || profile.diet === "vegetarisch") ? React.createElement("br") : null,
+              (profile.diet === "vegan" || profile.diet === "vegetarisch") ? "\uD83C\uDF31 B12, Omega-3, Eisen, Zink besonders beachten" : null
+            )
+          )
+        ),
+
+        // Navigation
+        React.createElement("div", { style: { display: "flex", gap: 2, padding: "8px 10px", overflowX: "auto", borderBottom: "1px solid " + P.border, position: "sticky", top: 0, zIndex: 10, background: P.bg } },
+          tabs.map(t =>
+            React.createElement("button", { key: t.key, onClick: () => setView(t.key), style: { flex: "none", padding: "7px 12px", borderRadius: 99, border: "none", background: view === t.key ? P.accentDim : "transparent", color: view === t.key ? P.accent : P.textDim, fontFamily: f, fontWeight: 700, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" } }, t.icon + " " + t.label)
+          )
+        ),
+
+        // Content
+        React.createElement("div", { style: { padding: "16px 14px", maxWidth: 540, margin: "0 auto", animation: "fadeIn 0.2s" } },
+
+          // STACK VIEW
+          view === "stack" && React.createElement("div", null,
+            React.createElement("input", { value: search, onChange: e => setSearch(e.target.value), placeholder: "\uD83D\uDD0D Supplement suchen...", style: { width: "100%", padding: "10px 14px", borderRadius: 12, border: "1px solid " + P.border, background: P.card, color: P.text, fontFamily: f, fontSize: 13, marginBottom: 10 } }),
+            React.createElement("div", { style: { display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 12 } },
+              categories.map(c =>
+                React.createElement("button", { key: c, onClick: () => setCatFilter(c), style: { padding: "4px 11px", borderRadius: 99, border: "none", background: catFilter === c ? P.accent : "rgba(255,255,255,0.05)", color: catFilter === c ? P.bg : P.textDim, fontFamily: f, fontWeight: 700, fontSize: 10.5, cursor: "pointer" } }, c)
+              )
+            ),
+            React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
+              filtered.map(sup => {
+                const isSel = selected.includes(sup.id);
+                const inter = getInter(sup.id);
+                return React.createElement("div", { key: sup.id, onClick: () => toggle(sup.id), style: { background: isSel ? "linear-gradient(145deg, " + P.card + ", " + P.accentDim + ")" : P.card, border: "1px solid " + (isSel ? P.accent : P.border), borderRadius: 14, padding: 12, cursor: "pointer", boxShadow: isSel ? "0 0 18px " + P.accentGlow : "none", position: "relative" } },
+                  isSel && React.createElement("div", { style: { position: "absolute", top: 6, right: 6, width: 18, height: 18, borderRadius: "50%", background: P.accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: P.bg, fontWeight: 800 } }, "\u2713"),
+                  React.createElement("div", { style: { fontSize: 22, marginBottom: 3 } }, sup.icon),
+                  React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: P.text, marginBottom: 2 } }, sup.name),
+                  React.createElement("div", { style: { fontSize: 10, color: P.textDim, lineHeight: 1.4, marginBottom: 6 } }, sup.desc),
+                  isSel ? React.createElement("div", { onClick: e => e.stopPropagation() },
+                    React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 } },
+                      React.createElement("span", { style: { fontSize: 9, color: P.accent, fontWeight: 700 } }, "Dosis:"),
+                      React.createElement("span", { style: { fontSize: 12, color: P.accent, fontWeight: 800 } }, getDose(sup.id) + " " + sup.unit)
+                    ),
+                    React.createElement("input", { type: "range", min: sup.doseRange[0], max: sup.doseRange[1], step: sup.step, value: getDose(sup.id), onChange: e => setDoseVal(sup.id, parseFloat(e.target.value)) }),
+                    React.createElement("div", { style: { display: "flex", justifyContent: "space-between" } },
+                      React.createElement("span", { style: { fontSize: 8, color: P.textDim } }, sup.doseRange[0]),
+                      React.createElement("span", { style: { fontSize: 8, color: P.textDim } }, sup.doseRange[1] + " " + sup.unit)
+                    )
+                  ) : React.createElement("div", { style: { display: "flex", gap: 4, flexWrap: "wrap" } },
+                    React.createElement(Pill, null, sup.defaultDose + " " + sup.unit),
+                    sup.fatSoluble && React.createElement(Pill, { color: P.warn, bg: P.warnDim }, "fettl\u00f6sl.")
+                  ),
+                  isSel && (inter.synergies.length > 0 || inter.conflicts.length > 0) && React.createElement("div", { style: { display: "flex", gap: 6, marginTop: 4 } },
+                    inter.synergies.length > 0 && React.createElement("span", { style: { fontSize: 9, color: P.synergy } }, "\u2726 " + inter.synergies.length),
+                    inter.conflicts.length > 0 && React.createElement("span", { style: { fontSize: 9, color: P.conflict } }, "\u26A0 " + inter.conflicts.length)
+                  ),
+                  (profile.diet === "vegan" || profile.diet === "vegetarisch") && (sup.refRanges && sup.refRanges.veganNote || sup.veganNote) && React.createElement("div", { style: { marginTop: 4, fontSize: 9, color: "#86EFAC", background: "rgba(134,239,172,0.08)", padding: "3px 6px", borderRadius: 5, lineHeight: 1.3 } }, "\uD83C\uDF31 " + (sup.refRanges && sup.refRanges.veganNote || sup.veganNote))
+                );
+              })
+            )
+          ),
+
+          // SCHEDULE VIEW
+          view === "schedule" && (selected.length === 0 ?
+            React.createElement("div", { style: { textAlign: "center", padding: "50px 20px" } },
+              React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, "\uD83D\uDCCB"),
+              React.createElement("div", { style: { color: P.textDim, fontSize: 14 } }, "W\u00e4hle zuerst Supplements in \"Stack\"")
+            ) :
+            React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } },
+              React.createElement("div", { style: { background: P.accentDim, borderRadius: 12, padding: "12px 14px", border: "1px solid rgba(110,231,183,0.15)" } },
+                React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: P.accent, marginBottom: 3 } }, "\uD83D\uDCA1 Optimierter Tagesplan"),
+                React.createElement("div", { style: { fontSize: 10.5, color: P.textDim } }, selected.length + " Supplements optimal verteilt. Tippe \uD83D\uDD14 f\u00fcr Erinnerungen.")
+              ),
+              schedule.map((slot, i) =>
+                React.createElement("div", { key: slot.key, style: { background: P.card, borderRadius: 14, padding: 16, border: "1px solid " + P.border, animation: "slideUp 0.4s ease " + (i * 0.07) + "s both" } },
+                  React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 } },
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6 } },
+                      React.createElement("span", { style: { fontSize: 18 } }, slot.emoji),
+                      React.createElement("span", { style: { fontWeight: 700, fontSize: 14 } }, slot.label)
+                    ),
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5 } },
+                      React.createElement("span", { style: { fontSize: 11, color: P.accent, background: P.accentDim, padding: "2px 8px", borderRadius: 99 } }, slot.time),
+                      React.createElement("button", { onClick: () => toggleReminder(slot.key, slot.time, slot.label), style: { width: 30, height: 30, borderRadius: 8, border: "1px solid " + (reminders[slot.key] ? P.blue : P.border), background: reminders[slot.key] ? P.blueDim : "rgba(255,255,255,0.03)", color: reminders[slot.key] ? P.blue : P.textDim, cursor: "pointer", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center" } }, "\uD83D\uDD14")
+                    )
+                  ),
+                  React.createElement("div", { style: { fontSize: 10, color: P.textDim, marginBottom: 10, fontStyle: "italic" } }, slot.note),
+                  reminders[slot.key] && React.createElement("div", { style: { background: P.blueDim, borderRadius: 7, padding: "5px 10px", marginBottom: 8, display: "flex", alignItems: "center", gap: 5, border: "1px solid rgba(96,165,250,0.2)" } },
+                    React.createElement("span", { style: { fontSize: 11 } }, "\uD83D\uDD14"),
+                    React.createElement("span", { style: { fontSize: 10, color: P.blue, fontWeight: 700 } }, "Erinnerung um " + slot.time + " aktiv")
+                  ),
+                  slot.items.map(s =>
+                    React.createElement("div", { key: s.id, style: { display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.02)", borderRadius: 8, padding: "8px 10px", marginBottom: 4 } },
+                      React.createElement("span", { style: { fontSize: 18 } }, s.icon),
+                      React.createElement("div", { style: { flex: 1 } },
+                        React.createElement("div", { style: { fontWeight: 700, fontSize: 12.5 } }, s.name),
+                        React.createElement("div", { style: { fontSize: 11, color: P.accent, fontWeight: 700 } }, s.customDose + " " + s.unit)
+                      ),
+                      s.fatSoluble && React.createElement(Pill, { color: P.warn, bg: P.warnDim, style: { fontSize: 8 } }, "\uD83E\uDDC8+Fett")
+                    )
+                  )
+                )
+              ),
+              React.createElement("button", { onClick: () => { const n = {}; schedule.forEach(s => { n[s.key] = s.time; }); setReminders(n); showToast("\uD83D\uDD14 " + schedule.length + " Erinnerungen aktiviert", "on"); }, style: { width: "100%", padding: "12px", borderRadius: 12, border: "1px solid " + P.blue, background: P.blueDim, color: P.blue, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: f, marginTop: 4 } }, "\uD83D\uDD14 Alle Erinnerungen aktivieren")
+            )
+          ),
+
+          // INTERACTIONS VIEW
+          view === "interactions" && (selected.length < 2 ?
+            React.createElement("div", { style: { textAlign: "center", padding: "50px 20px" } },
+              React.createElement("div", { style: { fontSize: 40, marginBottom: 12 } }, "\uD83D\uDD17"),
+              React.createElement("div", { style: { color: P.textDim, fontSize: 14 } }, "Mindestens 2 Supplements w\u00e4hlen")
+            ) :
+            React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
+              allCon.length > 0 && React.createElement("div", null,
+                React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 10 } },
+                  React.createElement("span", { style: { fontWeight: 700, fontSize: 15, color: P.conflict } }, "\u26A0\uFE0F Konflikte (" + allCon.length + ")")
+                ),
+                allCon.map((c, i) => {
+                  const a = SUPPLEMENTS.find(s => s.id === c.a), b = SUPPLEMENTS.find(s => s.id === c.b);
+                  return React.createElement("div", { key: i, style: { background: "rgba(251,146,60,0.06)", borderRadius: 12, padding: "12px 14px", border: "1px solid rgba(251,146,60,0.15)", marginBottom: 8 } },
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, marginBottom: 5 } },
+                      React.createElement("span", { style: { fontSize: 14 } }, a.icon), React.createElement("span", { style: { color: P.conflict, fontWeight: 800, fontSize: 12 } }, "\u26A1"), React.createElement("span", { style: { fontSize: 14 } }, b.icon),
+                      React.createElement("span", { style: { fontWeight: 700, fontSize: 12, color: P.conflict } }, a.name + " & " + b.name)
+                    ),
+                    React.createElement("div", { style: { fontSize: 11, color: P.textDim, lineHeight: 1.5 } }, c.reason),
+                    React.createElement(Pill, { style: { marginTop: 6 }, color: c.severity === "high" ? P.danger : c.severity === "medium" ? P.warn : P.textDim, bg: c.severity === "high" ? P.dangerDim : c.severity === "medium" ? P.warnDim : "rgba(255,255,255,0.05)" }, c.severity === "high" ? "\u26D4 Kritisch" : c.severity === "medium" ? "\u26A0 Beachten" : "\u2139 Gering")
+                  );
+                })
+              ),
+              allSyn.length > 0 && React.createElement("div", null,
+                React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 10 } },
+                  React.createElement("span", { style: { fontWeight: 700, fontSize: 15, color: P.synergy } }, "\u2726 Synergien (" + allSyn.length + ")")
+                ),
+                allSyn.map((s, i) => {
+                  const a = SUPPLEMENTS.find(x => x.id === s.a), b = SUPPLEMENTS.find(x => x.id === s.b);
+                  return React.createElement("div", { key: i, style: { background: "rgba(52,211,153,0.06)", borderRadius: 12, padding: "12px 14px", border: "1px solid rgba(52,211,153,0.15)", marginBottom: 8 } },
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, marginBottom: 5 } },
+                      React.createElement("span", { style: { fontSize: 14 } }, a.icon), React.createElement("span", { style: { color: P.synergy, fontWeight: 800 } }, "+"), React.createElement("span", { style: { fontSize: 14 } }, b.icon),
+                      React.createElement("span", { style: { fontWeight: 700, fontSize: 12, color: P.synergy } }, a.name + " & " + b.name)
+                    ),
+                    React.createElement("div", { style: { fontSize: 11, color: P.textDim, lineHeight: 1.5 } }, s.reason)
+                  );
+                })
+              )
+            )
+          ),
+
+          // BLOOD VIEW
+          view === "blood" && React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } },
+            !profile.gender && React.createElement("div", { style: { background: P.warnDim, borderRadius: 12, padding: "12px 14px", border: "1px solid rgba(251,191,36,0.2)" } },
+              React.createElement("div", { style: { fontSize: 11, color: P.warn, fontWeight: 700 } }, "\u26A0 Profil unvollst\u00e4ndig"),
+              React.createElement("div", { style: { fontSize: 10.5, color: P.textDim, marginTop: 3 } }, "Lege zuerst Geschlecht, Alter & Ern\u00e4hrung fest."),
+              React.createElement("button", { onClick: () => setShowProfile(true), style: { marginTop: 6, padding: "5px 12px", borderRadius: 7, border: "none", background: P.warn, color: P.bg, fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: f } }, "Profil anlegen \u2192")
+            ),
+            React.createElement("div", { style: { background: P.card, borderRadius: 14, padding: 18, border: "1px solid " + P.border } },
+              React.createElement("div", { style: { fontWeight: 800, fontSize: 15, marginBottom: 3 } }, "\uD83D\uDD2C Blutbild-Analyse"),
+              React.createElement("div", { style: { fontSize: 11, color: P.textDim, lineHeight: 1.6, marginBottom: 14 } }, "Trage deine Blutwerte ein und erhalte personalisierte Empfehlungen."),
+              React.createElement("button", { onClick: () => setShowBloodEntry(!showBloodEntry), style: { width: "100%", padding: "11px", borderRadius: 10, border: "1px solid " + P.accent, background: P.accentDim, color: P.accent, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: f } }, showBloodEntry ? "Eingabe schlie\u00dfen" : "\uD83D\uDCCB Blutwerte eingeben")
+            ),
+            showBloodEntry && React.createElement("div", { style: { background: P.card, borderRadius: 14, padding: 16, border: "1px solid " + P.border, animation: "slideUp 0.3s" } },
+              React.createElement("div", { style: { fontWeight: 700, fontSize: 13, marginBottom: 12 } }, "Werte eintragen"),
+              SUPPLEMENTS.filter(s => s.refRanges).map(sup =>
+                React.createElement("div", { key: sup.id, style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 8 } },
+                  React.createElement("span", { style: { fontSize: 16, width: 24 } }, sup.icon),
+                  React.createElement("div", { style: { flex: 1 } },
+                    React.createElement("div", { style: { fontSize: 10, color: P.textDim, marginBottom: 1 } }, sup.refRanges.blood),
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
+                      React.createElement("input", { type: "number", step: "0.1", placeholder: "\u2014", value: bloodValues[sup.refRanges.blood] || "", onChange: e => setBloodValues(p => ({ ...p, [sup.refRanges.blood]: e.target.value })), style: { width: 70, padding: "6px 8px", borderRadius: 7, border: "1px solid " + P.border, background: "rgba(255,255,255,0.03)", color: P.text, fontSize: 12, fontFamily: f } }),
+                      React.createElement("span", { style: { fontSize: 10, color: P.textDim } }, sup.refRanges.unit),
+                      React.createElement("span", { style: { fontSize: 8, color: P.textDim, marginLeft: "auto" } }, "opt: " + sup.refRanges.optimal[0] + "\u2013" + sup.refRanges.optimal[1])
+                    )
+                  )
+                )
+              ),
+              React.createElement("button", { onClick: () => { setBloodResults(analyzeBloodWork(bloodValues, profile)); setShowBloodEntry(false); }, style: { width: "100%", marginTop: 10, padding: "11px", borderRadius: 10, border: "none", background: "linear-gradient(135deg, " + P.accent + ", #34D399)", color: P.bg, fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: f } }, "\uD83D\uDD2C Analyse starten")
+            ),
+            bloodResults && bloodResults.length > 0 && React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+              React.createElement("div", { style: { fontWeight: 700, fontSize: 15, color: P.accent, marginBottom: 4 } }, "\uD83D\uDCCA Ergebnisse (" + bloodResults.length + ")"),
+              bloodResults.sort((a, b) => { const o = { critical: 0, low: 1, high: 2, optimal: 3 }; return o[a.status] - o[b.status]; }).map((r, i) => {
+                const stMap = { critical: { bg: P.dangerDim, border: "rgba(248,113,113,0.25)", color: P.danger, label: "\u26D4 Schwerer Mangel", bar: P.danger }, low: { bg: P.warnDim, border: "rgba(251,191,36,0.25)", color: P.warn, label: "\u26A0 Unter Optimal", bar: P.warn }, high: { bg: P.blueDim, border: "rgba(96,165,250,0.25)", color: P.blue, label: "\u2191 \u00dcber Optimal", bar: P.blue }, optimal: { bg: "rgba(52,211,153,0.06)", border: "rgba(52,211,153,0.2)", color: P.synergy, label: "\u2705 Optimal", bar: P.synergy } };
+                const st = stMap[r.status];
+                const maxBar = r.optRange[1] * 1.5;
+                const valPct = Math.min((r.value / maxBar) * 100, 100);
+                const loPct = (r.optRange[0] / maxBar) * 100;
+                const hiPct = (r.optRange[1] / maxBar) * 100;
+                return React.createElement("div", { key: i, style: { background: st.bg, borderRadius: 12, padding: "14px 16px", border: "1px solid " + st.border, animation: "slideUp 0.4s ease " + (i * 0.05) + "s both" } },
+                  React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 } },
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6 } },
+                      React.createElement("span", { style: { fontSize: 18 } }, r.sup.icon),
+                      React.createElement("div", null,
+                        React.createElement("div", { style: { fontWeight: 700, fontSize: 13 } }, r.sup.name),
+                        React.createElement("div", { style: { fontSize: 10, color: P.textDim } }, r.bloodParam)
+                      )
+                    ),
+                    React.createElement(Pill, { color: st.color, bg: "rgba(0,0,0,0.2)" }, st.label)
+                  ),
+                  React.createElement("div", { style: { position: "relative", height: 14, background: "rgba(255,255,255,0.04)", borderRadius: 99, marginBottom: 6, overflow: "hidden" } },
+                    React.createElement("div", { style: { position: "absolute", left: loPct + "%", width: (hiPct - loPct) + "%", height: "100%", background: "rgba(52,211,153,0.1)", borderRadius: 99 } }),
+                    React.createElement("div", { style: { position: "absolute", left: Math.max(valPct - 0.5, 0) + "%", width: 3, height: "100%", background: st.bar, borderRadius: 99, boxShadow: "0 0 6px " + st.bar } })
+                  ),
+                  React.createElement("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 9.5, color: P.textDim, marginBottom: 8 } },
+                    React.createElement("span", null, "Dein Wert: ", React.createElement("b", { style: { color: st.color } }, r.value + " " + r.unit)),
+                    React.createElement("span", null, "Optimal: " + r.optRange[0] + "\u2013" + r.optRange[1])
+                  ),
+                  React.createElement("div", { style: { fontSize: 11.5, color: P.text, fontWeight: 600, marginBottom: 3 } }, r.recommendation),
+                  React.createElement("div", { style: { fontSize: 10.5, color: P.textDim, marginBottom: 4 } }, "\u23F1\uFE0F Dauer: " + r.duration),
+                  r.extra && React.createElement("div", { style: { fontSize: 10, color: P.textDim, lineHeight: 1.5, borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 6, marginTop: 4 } }, r.extra)
+                );
+              })
+            )
+          ),
+
+          // LIBRARY VIEW
+          view === "library" && React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+            React.createElement("div", { style: { background: P.card, borderRadius: 12, padding: "14px 16px", border: "1px solid " + P.border, marginBottom: 4 } },
+              React.createElement("div", { style: { fontSize: 13, fontWeight: 800, color: P.accent, marginBottom: 8 } }, "\uD83D\uDCD6 Grundregeln"),
+              [
+                ["\uD83E\uDDC8", "Fettl\u00f6slich", "A, D, E, K immer mit Fett einnehmen"],
+                ["\uD83E\uDE78", "Eisen", "N\u00fcchtern + Vit. C. Nie mit Calcium/Kaffee/Tee"],
+                ["\uD83D\uDCA4", "Magnesium", "Abends \u2013 f\u00f6rdert Entspannung und Schlaf"],
+                ["\uD83E\uDDA0", "Probiotika", "30 Min vor dem Fr\u00fchst\u00fcck, leerer Magen"],
+                ["\uD83D\uDD2C", "Zink+Kupfer", "Nicht langfristig Zink ohne Kupfer (15:1)"],
+                ["\u2600\uFE0F", "D3+K2", "Pflicht-Duo \u2013 nie D3 ohne K2"],
+              ].map(([ic, title, text], i) =>
+                React.createElement("div", { key: i, style: { display: "flex", gap: 8, marginBottom: 7, alignItems: "flex-start" } },
+                  React.createElement("span", { style: { fontSize: 14, flexShrink: 0 } }, ic),
+                  React.createElement("div", { style: { fontSize: 11 } },
+                    React.createElement("b", { style: { color: P.text } }, title + ": "),
+                    React.createElement("span", { style: { color: P.textDim } }, text)
+                  )
+                )
+              )
+            ),
+            SUPPLEMENTS.map(sup => {
+              const syn = SYNERGIES.filter(s => s.a === sup.id || s.b === sup.id);
+              const con = CONFLICTS.filter(c => c.a === sup.id || c.b === sup.id);
+              return React.createElement("div", { key: sup.id, style: { background: P.card, borderRadius: 12, padding: 14, border: "1px solid " + P.border } },
+                React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 6 } },
+                  React.createElement("span", { style: { fontSize: 20 } }, sup.icon),
+                  React.createElement("div", null,
+                    React.createElement("div", { style: { fontWeight: 800, fontSize: 13 } }, sup.name),
+                    React.createElement("div", { style: { fontSize: 9.5, color: P.accent } }, sup.category)
+                  )
+                ),
+                React.createElement("div", { style: { fontSize: 11, color: P.textDim, lineHeight: 1.5, marginBottom: 6 } }, sup.desc),
+                React.createElement("div", { style: { display: "flex", gap: 4, flexWrap: "wrap" } },
+                  React.createElement(Pill, null, "\uD83D\uDCCF " + sup.defaultDose + " " + sup.unit),
+                  React.createElement(Pill, null, "\u23F0 " + sup.timing),
+                  React.createElement(Pill, null, sup.withFood ? "\uD83C\uDF7D\uFE0F mit Essen" : "\uD83D\uDCA7 n\u00fcchtern"),
+                  sup.fatSoluble && React.createElement(Pill, { color: P.warn, bg: P.warnDim }, "\uD83E\uDDC8 fettl\u00f6sl.")
+                ),
+                (syn.length > 0 || con.length > 0) && React.createElement("div", { style: { marginTop: 6, paddingTop: 6, borderTop: "1px solid " + P.border } },
+                  syn.length > 0 && React.createElement("div", { style: { fontSize: 10 } }, React.createElement("span", { style: { color: P.synergy, fontWeight: 700 } }, "\u2726 "), React.createElement("span", { style: { color: P.textDim } }, syn.map(s => SUPPLEMENTS.find(x => x.id === (s.a === sup.id ? s.b : s.a)).name).join(", "))),
+                  con.length > 0 && React.createElement("div", { style: { fontSize: 10, marginTop: 2 } }, React.createElement("span", { style: { color: P.conflict, fontWeight: 700 } }, "\u26A0 "), React.createElement("span", { style: { color: P.textDim } }, con.map(c => SUPPLEMENTS.find(x => x.id === (c.a === sup.id ? c.b : c.a)).name).join(", ")))
+                )
+              );
+            })
+          )
+        ),
+
+        // Footer
+        React.createElement("div", { style: { textAlign: "center", padding: "24px 20px", color: P.textDim, fontSize: 9, borderTop: "1px solid " + P.border, marginTop: 24 } }, "Supplement Planner \u00b7 Quellen: Examine.com, NIH ODS, PubMed", React.createElement("br"), "Keine medizinische Beratung \u2013 konsultiere deinen Arzt")
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+  </script>
+</body>
+</html>
